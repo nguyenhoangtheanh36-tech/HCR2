@@ -1,115 +1,13 @@
-local REQUIRED_GG_PKG = "com.anhhoangGG.VNG"
-local REQUIRED_GG_URL = "https://www.mediafire.com/file/kcl8zj0jckw4wap/.apk/file"
-local STRICT_GG_LOCK = true
+LIB_BASE = LIB_BASE or nil
+archType = archType or 0
+currentRange = currentRange or nil
+RANGE_VALUE = RANGE_VALUE or nil
+gameVersion = gameVersion or nil
+BaseGameStatus = BaseGameStatus or nil
+BaseGameStatusRaw = BaseGameStatusRaw or nil
+BaseRegion = BaseRegion or nil
 
-local function ggPathExists(path)
-    if not path or path == "" then return false end
-    local f = io and io.open and io.open(path, "rb")
-    if f then f:close(); return true end
-    local f2 = io and io.open and io.open(path .. "/.", "rb")
-    if f2 then f2:close(); return true end
-    return false
-end
-
-local function isRequiredGG()
-    local pkg = tostring(REQUIRED_GG_PKG or "")
-    if pkg == "" then return true end
-
-    local ggDirs = {
-        "/data/data/" .. pkg,
-        "/data/user/0/" .. pkg,
-        "/data/data/" .. pkg .. "/files",
-        "/data/user/0/" .. pkg .. "/files",
-        "/data/data/" .. pkg .. "/cache",
-        "/data/user/0/" .. pkg .. "/cache",
-    }
-    for _, d in ipairs(ggDirs) do
-        if ggPathExists(d) then return true end
-    end
-
-    if gg and gg.getFile then
-        local ok, curFile = pcall(gg.getFile)
-        if ok and type(curFile) == "string" and curFile:find(pkg, 1, true) then
-            return true
-        end
-    end
-
-    if gg and gg.getTargetInfo then
-        local ok, info = pcall(gg.getTargetInfo)
-        if ok and type(info) == "table" then
-            for _, v in pairs(info) do
-                if type(v) == "string" and v:find(pkg, 1, true) then
-                    return true
-                end
-            end
-        end
-    end
-
-    if debug and debug.getinfo then
-        local ok, d = pcall(debug.getinfo, 1, "S")
-        if ok and type(d) == "table" and type(d.source) == "string" and d.source:find(pkg, 1, true) then
-            return true
-        end
-    end
-
-    if os and os.getenv then
-        local keys = {"VSPACE_PKG", "VSPACE_PACKAGE", "PACKAGE_NAME", "ANDROID_DATA", "HOME"}
-        for _, k in ipairs(keys) do
-            local ok, val = pcall(os.getenv, k)
-            if ok and type(val) == "string" and val:find(pkg, 1, true) then
-                return true
-            end
-        end
-    end
-
-    return not STRICT_GG_LOCK
-end
-
-local function copyRequiredGGUrl()
-    local copied = false
-    pcall(function()
-        if gg and gg.copyText then
-            gg.copyText(REQUIRED_GG_URL)
-            copied = true
-        end
-    end)
-    if copied then
-        gg.toast("📋 Đã copy link GG: " .. REQUIRED_GG_PKG)
-    else
-        gg.toast("⚠️ Không tự copy được, bấm Copy lại")
-    end
-end
-
-local function checkRequiredGG()
-    gg.setVisible(false)
-    if isRequiredGG() then return end
-
-    copyRequiredGGUrl()
-    while true do
-        local msg = "❌ CHẶN MÔI TRƯỜNG!\n\n"
-            .. "Script chỉ chạy trên bản GameGuardian:\n"
-            .. REQUIRED_GG_PKG .. "\n\n"
-            .. "📋 Link tải đã copy:\n"
-            .. REQUIRED_GG_URL
-        local c = gg.choice({"📋 Copy lại link", "🚪 Thoát"}, nil, msg)
-        if c == 1 then
-            copyRequiredGGUrl()
-        else
-            os.exit()
-        end
-    end
-end
-
-local LIB_BASE = nil
-local archType = 0
-local currentRange = nil
-local RANGE_VALUE = nil
-local gameVersion = nil
-local BaseGameStatus = nil
-local BaseGameStatusRaw = nil
-local BaseRegion = nil
-
-local function getArchKey()
+function getArchKey()
     if archType == 1 then return "arm64-v8a"
     elseif archType == 2 then return "armeabi-v7a"
     elseif archType == 3 then return "x86_64"
@@ -117,7 +15,7 @@ local function getArchKey()
     return "Unknown"
 end
 
-local function ShowPrintMenu(reason)
+function ShowPrintMenu(reason)
     gg.setVisible(true)
     local lines = {
         "==========================================",
@@ -137,47 +35,26 @@ local function ShowPrintMenu(reason)
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  LOADING BAR (1% -> 100%)
+--  CREATIVE GLOBALS
 -- ═══════════════════════════════════════════════════════════════
-local function buildBar(pct, width)
-    width = width or 15
-    pct = math.max(0, math.min(100, pct))
-    local filled = math.floor((pct / 100) * width + 0.5)
-    if pct > 0 and filled == 0 then filled = 1 end
-    if filled > width then filled = width end
-    return "[" .. string.rep("█", filled) .. string.rep("░", width - filled) .. "] " .. pct .. "%"
-end
-
-local function showLoadingStep(label, pct, sleepMs)
-    gg.toast(string.format("%s\n%s", label or "Loading...", buildBar(pct, 15)))
-    if sleepMs and sleepMs > 0 then
-        gg.sleep(sleepMs)
-    end
-end
-
-local function runLoading1to100(label, totalMs)
-    totalMs = totalMs or 1200
-    local stepDelay = math.max(12, math.floor(totalMs / 20))
-    for pct = 5, 100, 5 do
-        showLoadingStep(label, pct, stepDelay)
-    end
-end
-
--- CREATIVE: two features extracted from the user's supplied source
-CREATIVE = { PAGE_SIZE = 75 }
-_creativeAllocHandles = nil
-_creativeCachedAnchors = nil
-_creativeAnyThemeCache = nil
-_creativeShowHiddenCache = nil
-_creativeClaimed = {}
-CREATIVE_GROUP_SLOTS = { dynamic = { ptr1 = 0x48, ptr2 = 0x50, ptr3 = 0x58 }, static = { ptr1 = 0x60, ptr2 = 0x68, ptr3 = 0x70 }, props = { ptr1 = 0x78, ptr2 = 0x80, ptr3 = 0x88 } }
-CREATIVE_GROUP_ORDER = { "dynamic", "static", "props" }
-CREATIVE_THEME_ZERO_OFFSETS = { 0x00, 0x04, 0x08, 0x0C, 0x10, 0x14 }
+CREATIVE = CREATIVE or { PAGE_SIZE = 75 }
+_creativeAllocHandles = _creativeAllocHandles or nil
+_creativeCachedAnchors = _creativeCachedAnchors or nil
+_creativeAnyThemeCache = _creativeAnyThemeCache or nil
+_creativeShowHiddenCache = _creativeShowHiddenCache or nil
+_creativeClaimed = _creativeClaimed or {}
+CREATIVE_GROUP_SLOTS = CREATIVE_GROUP_SLOTS or {
+    dynamic = { ptr1 = 0x48, ptr2 = 0x50, ptr3 = 0x58 },
+    static  = { ptr1 = 0x60, ptr2 = 0x68, ptr3 = 0x70 },
+    props   = { ptr1 = 0x78, ptr2 = 0x80, ptr3 = 0x88 }
+}
+CREATIVE_GROUP_ORDER = CREATIVE_GROUP_ORDER or { "dynamic", "static", "props" }
+CREATIVE_THEME_ZERO_OFFSETS = CREATIVE_THEME_ZERO_OFFSETS or { 0x00, 0x04, 0x08, 0x0C, 0x10, 0x14 }
 
 -- ═══════════════════════════════════════════════════════════════
 --  yj MODULE
 -- ═══════════════════════════════════════════════════════════════
-yj = {}
+yj = yj or {}
 
 function yj.floatToDec(f)
     local page = gg.allocatePage(gg.PROT_READ | gg.PROT_WRITE, false)
@@ -197,11 +74,13 @@ function yj.getString(addr)
     end
     return table.concat(bytes)
 end
+
 function yj.stringBytes(str)
     local bytes = {}
     for i = 1, #str do bytes[i] = string.byte(str, i) end
     return bytes
 end
+
 function yj.Csearchcalculatestheoffset(value, flags)
     gg.clearResults()
     gg.setRanges(flags)
@@ -209,9 +88,11 @@ function yj.Csearchcalculatestheoffset(value, flags)
     if gg.getResultsCount() == 0 then return nil end
     return gg.getResults(1)[1].address
 end
+
 function yj.CsetValuesoffset(offset, flags, value)
     gg.setValues({{address = offset, flags = flags, value = value}})
 end
+
 function yj.Allzeropages()
     gg.clearList()
     gg.clearResults()
@@ -227,82 +108,9 @@ function yj.Allzeropages()
 end
 
 -- ═══════════════════════════════════════════════════════════════
---  ANTI-DETECT + SETUP
+--  GAME STATUS FINDER & HELPERS
 -- ═══════════════════════════════════════════════════════════════
-local blockedApps = {
-    "com.gushi.gtpcanary", "com.packagesniffer.frtparlak",
-    "com.rhmsoft.edit", "app.greyshirts.sslcapture",
-    "frtparlak.rootsniffer", "com.minhui.wifianalyzer",
-    "io.neoterm", "com.foxcyber.gg", "sstool.only.com.sstool"
-}
-local function checkBlocked()
-    gg.setVisible(false)
-    for _, pkg in ipairs(blockedApps) do
-        if gg.isPackageInstalled(pkg) then
-            gg.alert("⛔ Detected forbidden app!\n\n📦 " .. pkg)
-            os.exit()
-        end
-    end
-end
-local function checkGG()
-    gg.setVisible(false)
-    local ok = pcall(function() gg.require("101.1", 16142) end)
-    if not ok then gg.alert("❌ Please use original Game Guardian 101.1!"); os.exit() end
-end
-local function checkHCR2()
-    gg.setVisible(false)
-    if gg.getTargetPackage() ~= "com.fingersoft.hcr2" then
-        gg.alert("❗ Please select HCR2 on top of Game Guardian!")
-        os.exit()
-    end
-end
-local function getHCR2Version()
-    local info = gg.getTargetInfo()
-    if info and info.versionName then return tostring(info.versionName) end
-    return "Unknown"
-end
-local function detectArch()
-    local info = gg.getTargetInfo()
-    local libDir = info.nativeLibraryDir:lower()
-    if libDir:find("arm64") or libDir:find("aarch64") then return 1
-    elseif libDir:find("armeabi") or libDir:find("v7a") then return 2
-    elseif libDir:find("x86_64") then return 3
-    elseif libDir:find("x86") then return 4 end
-    return 0
-end
-local function getLib()
-    local libs = gg.getRangesList("libcocos2dcpp.so")
-    if #libs == 0 then
-        local c = gg.choice({"⏩ Continue", "❌ Exit"}, nil, "❗ Couldn't find libcocos2dcpp.so!")
-        if c ~= 1 then os.exit() end
-        return false
-    end
-    LIB_BASE = libs[1].start
-    return true
-end
-local function selectRange()
-    gg.setVisible(false)
-    local ranges = {
-        { name = "C alloc", value = gg.REGION_C_ALLOC },
-        { name = "C data",  value = gg.REGION_C_DATA },
-        { name = "Other",   value = gg.REGION_OTHER }
-    }
-    local labels = {}
-    for _, r in ipairs(ranges) do table.insert(labels, r.name) end
-    local pick = gg.choice(labels, 0, "⏱️ Chọn vùng nhớ (khuyến nghị: C alloc)")
-    if not pick then os.exit() end
-    if pick ~= 1 then gg.alert("⚠️ Range này có thể không hoạt động tốt!\nVui lòng dùng C alloc.") end
-    RANGE_VALUE = ranges[pick].value
-    currentRange = ranges[pick].name
-    gg.setRanges(RANGE_VALUE)
-    gg.toast("✅ Range: " .. currentRange)
-    gg.sleep(500)
-end
-
--- ═══════════════════════════════════════════════════════════════
---  GAME STATUS FINDER
--- ═══════════════════════════════════════════════════════════════
-local function findGameStatus()
+function findGameStatus()
     local SEARCH_REGIONS = { gg.REGION_C_ALLOC, gg.REGION_OTHER }
     for _, region in ipairs(SEARCH_REGIONS) do
         gg.clearResults()
@@ -324,7 +132,7 @@ local function findGameStatus()
                             BaseRegion = region
                             BaseGameStatusRaw = ver.address
                             BaseGameStatus = td.address
-                            gg.setRanges(RANGE_VALUE)
+                            if RANGE_VALUE then gg.setRanges(RANGE_VALUE) end
                             return true
                         end
                     end
@@ -332,11 +140,11 @@ local function findGameStatus()
             end
         end
     end
-    gg.setRanges(RANGE_VALUE)
+    if RANGE_VALUE then gg.setRanges(RANGE_VALUE) end
     return false
 end
 
-local function readStringAt(addr, maxLen)
+function readStringAt(addr, maxLen)
     maxLen = maxLen or 64
     local reads = {}
     for i = 0, maxLen - 1 do reads[#reads + 1] = { address = addr + i, flags = gg.TYPE_BYTE } end
@@ -350,7 +158,7 @@ local function readStringAt(addr, maxLen)
     return table.concat(bytes)
 end
 
-local PART_CAPS = {
+PART_CAPS = PART_CAPS or {
     ["_magnet"] = 15, ["_heavyweight"] = 15, ["_glide"] = 15,
     ["_rollcage"] = 15, ["_air_control"] = 15, ["_winter_tyres"] = 15,
     ["_start_boost"] = 10, ["_jump"] = 10, ["_wheelie_boost"] = 10,
@@ -359,14 +167,16 @@ local PART_CAPS = {
     ["_perfect_landing_boost"] = 7,
     ["_thrusters"] = 4, ["_nitro"] = 4, ["_fuel_boost"] = 4, ["_coin_boost"] = 4,
 }
-local function partMaxLevel(name)
+
+function partMaxLevel(name)
     name = tostring(name or "")
     for suffix, cap in pairs(PART_CAPS) do
         if name:find(suffix .. "$") then return cap end
     end
     return 3
 end
-local function checkGameStatus()
+
+function checkGameStatus()
     if not BaseGameStatus or BaseGameStatus == 0 then
         gg.alert("❌ Chưa scan được GameStatus!\n\n💡 Vào Garage (bấm 1 xe) rồi chạy lại script.")
         return false
@@ -377,7 +187,7 @@ end
 -- ═══════════════════════════════════════════════════════════════
 --  LIB OFFSETS
 -- ═══════════════════════════════════════════════════════════════
-local libOffsets = {
+libOffsets = libOffsets or {
     ["arm64-v8a"] = {
         [1] = { name = "Auto Win", edits = {
             {0x12602C0, "55008052r"},
@@ -399,7 +209,7 @@ local libOffsets = {
     ["armeabi-v7a"] = {},
 }
 
-local function applyLibEdits(entry, backupTable, enable)
+function applyLibEdits(entry, backupTable, enable)
     if not entry or not entry.edits or #entry.edits == 0 then return false end
     if not LIB_BASE then gg.alert("❌ LIB_BASE chưa có!"); return false end
     if enable then
@@ -424,4 +234,3 @@ local function applyLibEdits(entry, backupTable, enable)
         return true
     end
 end
-
