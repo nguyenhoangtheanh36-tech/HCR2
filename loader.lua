@@ -1,4 +1,4 @@
-local RAW_BASE  = "https://raw.githubusercontent.com/<USER>/<REPO>/main/"
+local RAW_BASE  = "https://raw.githubusercontent.com/nguyenhoangtheanh36-tech/HCR2/main/"
 local CACHE_DIR = "/storage/emulated/0/ANHDEPZAI_HCR2_CACHE/"
 
 local MODULES = {
