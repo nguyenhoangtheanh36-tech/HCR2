@@ -1,0 +1,10 @@
+name: Lua Syntax Check
+on: [push, workflow_dispatch]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.3
+      - run: for f in loader.lua modules/*.lua; do echo "Checking $f"; luac5.3 -p "$f"; done
+        
